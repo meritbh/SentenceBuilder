@@ -6,6 +6,7 @@ import com.example.sentencebuilder.ui.AutocompleteController;
 import com.example.sentencebuilder.ui.GenerateController;
 import com.example.sentencebuilder.ui.ImportController;
 import com.example.sentencebuilder.ui.ReportsController;
+import com.example.sentencebuilder.ui.WordsController;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -80,7 +81,12 @@ public class HelloApplication extends Application {
         Tab reportsTab = new Tab("Reports", reportsLoader.load());
         reportsTab.setClosable(false);
 
-        TabPane tabs = new TabPane(importTab, generateTab, autocompleteTab, reportsTab);
+        FXMLLoader wordsLoader = new FXMLLoader(
+                HelloApplication.class.getResource("words-view.fxml"));
+        Tab wordsTab = new Tab("Words", wordsLoader.load());
+        wordsTab.setClosable(false);
+
+        TabPane tabs = new TabPane(importTab, generateTab, autocompleteTab, wordsTab, reportsTab);
 
         // FXML creates each screen's controller itself, so hand them the shared
         // application controller afterward.
@@ -92,6 +98,9 @@ public class HelloApplication extends Application {
 
         AutocompleteController autocompleteController = autocompleteLoader.getController();
         autocompleteController.setApplicationController(applicationController);
+
+        WordsController wordsController = wordsLoader.getController();
+        wordsController.setApplicationController(applicationController);
 
         ReportsController reportsController = reportsLoader.getController();
         reportsController.setApplicationController(applicationController);
@@ -132,6 +141,13 @@ public class HelloApplication extends Application {
         autocompleteTab.setOnSelectionChanged(event -> {
             if (autocompleteTab.isSelected()) {
                 autocompleteController.refresh();
+            }
+        });
+
+        // The word list is reloaded when the tab is opened, so imports and batches show up.
+        wordsTab.setOnSelectionChanged(event -> {
+            if (wordsTab.isSelected()) {
+                wordsController.refresh();
             }
         });
 

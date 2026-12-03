@@ -222,6 +222,95 @@ public class ApplicationController {
         return Collections.unmodifiableList(generatedSentences);
     }
 
+    /** Longest word the database column can hold. */
+    private static final int MAX_WORD_LENGTH = 100;
+
+    /**
+     * Looks up one word with its counts and the words that follow it.
+     *
+     * @param wordText word to look up
+     * @return its details, or null if the word is not known
+     */
+    public WordDetails getWordDetails(String wordText) {
+        Word word = vocabulary.findWord(wordText);
+        if (word == null) {
+            return null;
+        }
+        List<WordDetails.Follower> followers = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : vocabulary.getFollowers(word.getText()).entrySet()) {
+            followers.add(new WordDetails.Follower(entry.getKey(), entry.getValue()));
+        }
+        followers.sort(Comparator.comparingInt(WordDetails.Follower::count).reversed()
+                .thenComparing(WordDetails.Follower::text));
+        return new WordDetails(
+                word.getText(),
+                word.getOccurrenceCount(),
+                word.getSentenceStartCount(),
+                word.getSentenceEndCount(),
+                followers);
+    }
+
+    /**
+     * Edits one word's text and counts, in memory and in storage. The storage change is
+     * made first, so a database failure leaves the in-memory vocabulary unchanged.
+     *
+     * @param oldText current text of the word
+     * @param newText new text; use the same text to change only the counts
+     * @param occurrences new occurrence count
+     * @param sentenceStarts new sentence-start count
+     * @param sentenceEnds new sentence-end count
+     * @throws IllegalArgumentException if the edit is not allowed (message is safe to show)
+     */
+    public void updateWord(
+            String oldText, String newText, long occurrences, long sentenceStarts, long sentenceEnds) {
+        String oldKey = Word.normalize(oldText);
+        String newKey = Word.normalize(newText);
+        if (newKey.isEmpty()) {
+            throw new IllegalArgumentException("The word cannot be empty.");
+        }
+        if (newKey.length() > MAX_WORD_LENGTH) {
+            throw new IllegalArgumentException("A word can be at most " + MAX_WORD_LENGTH + " characters.");
+        }
+        if (newKey.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("A word cannot contain spaces.");
+        }
+        if (occurrences < 0 || sentenceStarts < 0 || sentenceEnds < 0) {
+            throw new IllegalArgumentException("Counts cannot be negative.");
+        }
+        if (sentenceStarts > occurrences || sentenceEnds > occurrences) {
+            throw new IllegalArgumentException(
+                    "Starts and ends cannot be larger than the number of times the word was seen.");
+        }
+        if (vocabulary.findWord(oldKey) == null) {
+            throw new IllegalArgumentException("\"" + oldKey + "\" is not a known word.");
+        }
+        if (!oldKey.equals(newKey) && vocabulary.findWord(newKey) != null) {
+            throw new IllegalArgumentException("\"" + newKey + "\" already exists.");
+        }
+
+        if (repository != null) {
+            repository.updateWord(oldKey, newKey, occurrences, sentenceStarts, sentenceEnds);
+        }
+        vocabulary.editWord(oldKey, newKey, occurrences, sentenceStarts, sentenceEnds);
+    }
+
+    /**
+     * Deletes a word and every follower link that uses it, in storage and in memory.
+     *
+     * @param wordText word to delete
+     * @return true if the word existed
+     */
+    public boolean deleteWord(String wordText) {
+        if (vocabulary.findWord(wordText) == null) {
+            return false;
+        }
+        String key = Word.normalize(wordText);
+        if (repository != null) {
+            repository.deleteWord(key);
+        }
+        return vocabulary.removeWord(key);
+    }
+
     /**
      * Builds the word report: every learned word with its statistics, in alphabetical order.
      * The UI may re-sort or filter the rows; this is the normal order.
