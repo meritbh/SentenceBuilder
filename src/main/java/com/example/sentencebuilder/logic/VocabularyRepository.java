@@ -1,5 +1,7 @@
 package com.example.sentencebuilder.logic;
 
+import java.util.List;
+
 /**
  * Contract between the business-logic layer and the technical-services layer.
  * Written by Merit Bhusal (NetID: mxb220125) for CS4485.0W1 Senior Design,
@@ -65,4 +67,11 @@ public interface VocabularyRepository {
      * @param chosenWordText word the user chose or typed next
      */
     void recordUserChoice(String previousWordText, String chosenWordText);
+
+    /**
+     * Reads every stored generated sentence so reports can look for duplicates.
+     *
+     * @return sentence history, newest first; empty when nothing is stored yet
+     */
+    List<SentenceHistoryEntry> loadGeneratedSentences();
 }
