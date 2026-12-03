@@ -14,6 +14,7 @@
 -- I, Lance Miller (NetID: LCM230001), made a hand written database
 -- with help from the professor to confirm the database functionality
 -- for our teams particular needs on the project 
+-- that other schema was not used here but assisted in this ones final creation.
 
 CREATE DATABASE IF NOT EXISTS sentence_builder
     CHARACTER SET utf8mb4
