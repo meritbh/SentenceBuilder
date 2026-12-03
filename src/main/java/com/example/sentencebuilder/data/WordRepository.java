@@ -3,6 +3,7 @@ package com.example.sentencebuilder.data;
 import com.example.sentencebuilder.logic.GenerationMethod;
 import com.example.sentencebuilder.logic.ImportSummary;
 import com.example.sentencebuilder.logic.Sentence;
+import com.example.sentencebuilder.logic.SentenceHistoryEntry;
 import com.example.sentencebuilder.logic.StorageException;
 import com.example.sentencebuilder.logic.Vocabulary;
 import com.example.sentencebuilder.logic.VocabularyRepository;
@@ -13,8 +14,11 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -208,6 +212,33 @@ public class WordRepository implements VocabularyRepository {
         } catch (SQLException exception) {
             throw failed("save the generated sentence", exception);
         }
+    }
+
+    /**
+     * Reads every stored generated sentence, newest first, so reports can look for duplicates.
+     *
+     * @return sentence history; empty when nothing is stored yet
+     */
+    @Override
+    public List<SentenceHistoryEntry> loadGeneratedSentences() {
+        List<SentenceHistoryEntry> entries = new ArrayList<>();
+        String sql = "SELECT sentence_text, generation_method, generated_at FROM generated_sentences "
+                + "ORDER BY generated_at DESC, sentence_id DESC";
+
+        try (Connection connection = open();
+             Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery(sql)) {
+            while (rows.next()) {
+                Timestamp stamp = rows.getTimestamp("generated_at");
+                entries.add(new SentenceHistoryEntry(
+                        rows.getString("sentence_text"),
+                        rows.getString("generation_method"),
+                        stamp == null ? null : stamp.toLocalDateTime()));
+            }
+        } catch (SQLException exception) {
+            throw failed("load the sentence history", exception);
+        }
+        return entries;
     }
 
     /**
