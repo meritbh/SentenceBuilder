@@ -2,9 +2,13 @@ package com.example.sentencebuilder.logic;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -26,6 +30,7 @@ public class ApplicationController {
     private final Vocabulary vocabulary;
     private final SentenceGenerator sentenceGenerator;
     private final List<Sentence> generatedSentences;
+    private final List<SentenceHistoryEntry> sessionHistory = new ArrayList<>();
 
     /**
      * Creates the controller with default business-logic collaborators and no
@@ -167,6 +172,58 @@ public class ApplicationController {
     }
 
     /**
+     * Builds the word report: every learned word with its statistics, in alphabetical order.
+     * The UI may re-sort or filter the rows; this is the normal order.
+     *
+     * @return one row per known word, sorted A to Z
+     */
+    public List<WordReportRow> getWordReport() {
+        List<WordReportRow> rows = new ArrayList<>();
+        for (Word word : vocabulary.snapshotWords().values()) {
+            rows.add(new WordReportRow(
+                    word.getText(),
+                    word.getOccurrenceCount(),
+                    word.getSentenceStartCount(),
+                    word.getSentenceEndCount(),
+                    vocabulary.getFollowers(word.getText()).size()));
+        }
+        rows.sort(Comparator.comparing(WordReportRow::text));
+        return rows;
+    }
+
+    /**
+     * Builds the sentence-history report, newest first, counting how many times each exact
+     * sentence was generated so duplicates stand out. With a repository this includes
+     * sentences from earlier sessions; without one it covers only the current session.
+     *
+     * @return one row per generated sentence
+     */
+    public List<SentenceReportRow> getSentenceReport() {
+        List<SentenceHistoryEntry> history;
+        if (repository == null) {
+            history = new ArrayList<>(sessionHistory);
+            Collections.reverse(history);
+        } else {
+            history = repository.loadGeneratedSentences();
+        }
+
+        Map<String, Integer> timesByText = new HashMap<>();
+        for (SentenceHistoryEntry entry : history) {
+            timesByText.merge(entry.text(), 1, Integer::sum);
+        }
+
+        List<SentenceReportRow> rows = new ArrayList<>();
+        for (SentenceHistoryEntry entry : history) {
+            rows.add(new SentenceReportRow(
+                    entry.text(),
+                    entry.method(),
+                    entry.generatedAt(),
+                    timesByText.get(entry.text())));
+        }
+        return rows;
+    }
+
+    /**
      * Imports one text file into the application's shared vocabulary.
      * When a repository implementation is available, the same operation also
      * saves the updated vocabulary and records the imported-file metadata.
@@ -222,8 +279,9 @@ public class ApplicationController {
     public void recordSuggestionChoice(String previousWordText, String chosenWordText) {
         vocabulary.recordUserChoice(previousWordText, chosenWordText);
         if (repository != null) {
+            // The repository updates its own counts for this one choice, so the whole
+            // vocabulary does not need to be saved again after every typed word.
             repository.recordUserChoice(previousWordText, chosenWordText);
-            repository.saveVocabulary(vocabulary);
         }
     }
 
@@ -237,6 +295,8 @@ public class ApplicationController {
         Objects.requireNonNull(sentence, "sentence");
         Objects.requireNonNull(method, "method");
         generatedSentences.add(sentence);
+        sessionHistory.add(new SentenceHistoryEntry(
+                sentence.asText(), method.name(), LocalDateTime.now()));
         if (repository != null) {
             repository.saveGeneratedSentence(sentence, method);
         }

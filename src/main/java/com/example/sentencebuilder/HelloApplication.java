@@ -5,6 +5,7 @@ import com.example.sentencebuilder.logic.ApplicationController;
 import com.example.sentencebuilder.ui.AutocompleteController;
 import com.example.sentencebuilder.ui.GenerateController;
 import com.example.sentencebuilder.ui.ImportController;
+import com.example.sentencebuilder.ui.ReportsController;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -74,7 +75,12 @@ public class HelloApplication extends Application {
         Tab autocompleteTab = new Tab("Auto-complete", autocompleteLoader.load());
         autocompleteTab.setClosable(false);
 
-        TabPane tabs = new TabPane(importTab, generateTab, autocompleteTab);
+        FXMLLoader reportsLoader = new FXMLLoader(
+                HelloApplication.class.getResource("reports-view.fxml"));
+        Tab reportsTab = new Tab("Reports", reportsLoader.load());
+        reportsTab.setClosable(false);
+
+        TabPane tabs = new TabPane(importTab, generateTab, autocompleteTab, reportsTab);
 
         // FXML creates each screen's controller itself, so hand them the shared
         // application controller afterward.
@@ -86,6 +92,9 @@ public class HelloApplication extends Application {
 
         AutocompleteController autocompleteController = autocompleteLoader.getController();
         autocompleteController.setApplicationController(applicationController);
+
+        ReportsController reportsController = reportsLoader.getController();
+        reportsController.setApplicationController(applicationController);
 
         // Contribution (October 30, 2026): I, Jinesh Patel, added this guard.
         // Generate and Autocomplete remain unavailable until vocabulary exists,
@@ -123,6 +132,13 @@ public class HelloApplication extends Application {
         autocompleteTab.setOnSelectionChanged(event -> {
             if (autocompleteTab.isSelected()) {
                 autocompleteController.refresh();
+            }
+        });
+
+        // Reports are rebuilt every time the tab is opened so they include new words and sentences.
+        reportsTab.setOnSelectionChanged(event -> {
+            if (reportsTab.isSelected()) {
+                reportsController.refresh();
             }
         });
 
