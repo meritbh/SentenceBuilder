@@ -242,6 +242,76 @@ public class WordRepository implements VocabularyRepository {
     }
 
     /**
+     * Changes one stored word's text and counts in a single statement.
+     *
+     * @param oldText current stored text
+     * @param newText new text, or the same text to change only the counts
+     * @param occurrenceCount new occurrence count
+     * @param sentenceStartCount new sentence-start count
+     * @param sentenceEndCount new sentence-end count
+     */
+    @Override
+    public void updateWord(String oldText, String newText,
+            long occurrenceCount, long sentenceStartCount, long sentenceEndCount) {
+        Objects.requireNonNull(oldText, "oldText");
+        Objects.requireNonNull(newText, "newText");
+        if (newText.length() > MAX_WORD_LENGTH) {
+            throw new IllegalArgumentException("A word can be at most " + MAX_WORD_LENGTH + " characters.");
+        }
+        String sql = "UPDATE words SET word_text = ?, occurrence_count = ?, "
+                + "sentence_start_count = ?, sentence_end_count = ? WHERE word_text = ?";
+
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, newText);
+            statement.setLong(2, occurrenceCount);
+            statement.setLong(3, sentenceStartCount);
+            statement.setLong(4, sentenceEndCount);
+            statement.setString(5, oldText);
+            statement.executeUpdate();
+        } catch (SQLException exception) {
+            throw failed("update the word", exception);
+        }
+    }
+
+    /**
+     * Deletes one stored word and its follower links in one transaction.
+     *
+     * @param wordText word to delete
+     */
+    @Override
+    public void deleteWord(String wordText) {
+        Objects.requireNonNull(wordText, "wordText");
+
+        try (Connection connection = open()) {
+            connection.setAutoCommit(false);
+            try {
+                Long id = findWordId(connection, wordText);
+                if (id != null) {
+                    runUpdate(connection, "DELETE FROM word_followers WHERE word_id = ? OR following_word_id = ?", id, id);
+                    runUpdate(connection, "UPDATE generated_sentences SET starting_word_id = NULL WHERE starting_word_id = ?", id);
+                    runUpdate(connection, "DELETE FROM words WHERE word_id = ?", id);
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                connection.rollback();
+                throw failure;
+            }
+        } catch (SQLException exception) {
+            throw failed("delete the word", exception);
+        }
+    }
+
+    private static void runUpdate(Connection connection, String sql, long... ids) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < ids.length; i++) {
+                statement.setLong(i + 1, ids[i]);
+            }
+            statement.executeUpdate();
+        }
+    }
+
+    /**
      * Counts one autocomplete choice the same way {@code Vocabulary.recordUserChoice} does
      * in memory: the chosen word and the pair (previous, chosen) each get one more
      * occurrence and one more user choice. Words not stored yet are added first. Because

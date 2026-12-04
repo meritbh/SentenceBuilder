@@ -74,4 +74,26 @@ public interface VocabularyRepository {
      * @return sentence history, newest first; empty when nothing is stored yet
      */
     List<SentenceHistoryEntry> loadGeneratedSentences();
+
+    /**
+     * Changes one stored word's text and counts. Follower links follow the word because
+     * they refer to it by id. Does nothing if the word is not stored yet; a later
+     * {@link #saveVocabulary(Vocabulary)} writes the edited word.
+     *
+     * @param oldText current stored text
+     * @param newText new text, or the same text to change only the counts
+     * @param occurrenceCount new occurrence count
+     * @param sentenceStartCount new sentence-start count
+     * @param sentenceEndCount new sentence-end count
+     */
+    void updateWord(String oldText, String newText,
+            long occurrenceCount, long sentenceStartCount, long sentenceEndCount);
+
+    /**
+     * Deletes one stored word together with its follower links. Generated sentences that
+     * started with the word are kept; they just lose the link to the word.
+     *
+     * @param wordText word to delete; nothing happens if it is not stored
+     */
+    void deleteWord(String wordText);
 }

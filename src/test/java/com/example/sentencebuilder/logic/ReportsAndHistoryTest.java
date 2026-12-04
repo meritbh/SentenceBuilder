@@ -29,6 +29,8 @@ class ReportsAndHistoryTest {
         @Override public void saveGeneratedSentence(Sentence sentence, GenerationMethod method) { }
         @Override public void recordUserChoice(String previousWordText, String chosenWordText) { choiceCalls++; }
         @Override public List<SentenceHistoryEntry> loadGeneratedSentences() { return history; }
+        @Override public void updateWord(String o, String n, long a, long b, long c) { }
+        @Override public void deleteWord(String wordText) { }
     }
 
     /** Verifies counts, sorting order, and follower totals in the word report. */
